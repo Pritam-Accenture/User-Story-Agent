@@ -50,8 +50,8 @@ SLOTS = {
     "gap": ("Gap / WRICEF list", False, True),
     "trace": ("Requirements traceability matrix", False, True),
     "l4": ("L4 plan", True, False),
-    "bpd": ("BPD", False, True),
-    "backlog": ("Product backlog", False, True),
+    "bpd": ("BPD", True, True),
+    "backlog": ("Product backlog", True, True),
     "other": ("Any other input", False, True),
     "template": ("Output template", False, False),
 }
@@ -216,7 +216,14 @@ def delete_file(slot: str, name: str):
     p = (FILES / slot / name).resolve()
     if slot not in SLOTS or p.parent != (FILES / slot).resolve() or not p.exists():
         raise HTTPException(404, "not found")
-    p.unlink()
+    for _ in range(20):   # a background read may still hold the file for a moment (Windows)
+        try:
+            p.unlink()
+            break
+        except PermissionError:
+            time.sleep(0.25)
+    else:
+        raise HTTPException(409, "The file is still in use - try again in a few seconds.")
     return files_info()[slot]
 
 

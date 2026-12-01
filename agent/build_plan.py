@@ -70,11 +70,14 @@ def load_input(path):
 def load_l4(path):
     wb = openpyxl.load_workbook(path, read_only=True, data_only=True)
     rows = []
-    for r in wb.active.iter_rows(values_only=True):
-        if r[0] and re.fullmatch(r"\d+(\.\d+)*", str(r[0]).strip()):
-            rows.append(dict(wbs=str(r[0]).strip(), phase=r[1], l2=r[2], l3=r[3], sid=(r[4] or "").strip() or None,
-                             task=r[5], type=r[6], start=to_date(r[9]), end=to_date(r[10]), s_sprint=r[11], e_sprint=r[12],
-                             purpose=r[27] if len(r) > 27 else None))
+    try:
+        for r in wb.active.iter_rows(values_only=True):
+            if r[0] and re.fullmatch(r"\d+(\.\d+)*", str(r[0]).strip()):
+                rows.append(dict(wbs=str(r[0]).strip(), phase=r[1], l2=r[2], l3=r[3], sid=(r[4] or "").strip() or None,
+                                 task=r[5], type=r[6], start=to_date(r[9]), end=to_date(r[10]), s_sprint=r[11], e_sprint=r[12],
+                                 purpose=r[27] if len(r) > 27 else None))
+    finally:
+        wb.close()   # release the file so the user can remove or replace it (Windows keeps it locked otherwise)
     return rows
 
 def load_sscui(path):

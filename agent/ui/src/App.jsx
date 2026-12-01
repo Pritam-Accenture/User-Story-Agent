@@ -36,7 +36,7 @@ function Slot({ slot, info, accept, onChange, setError, hint }) {
       onChange();
     } catch (err) { setError(err.message); } finally { setBusy(false); e.target.value = ''; }
   };
-  const remove = async (name) => { await api(`/files/${slot}/${encodeURIComponent(name)}`, { method: 'DELETE' }); onChange(); };
+  const remove = async (name) => { try { await api(`/files/${slot}/${encodeURIComponent(name)}`, { method: 'DELETE' }); onChange(); } catch (err) { setError(err.message); } };
   const has = info.files.length > 0;
   return (
     <div style={{ padding: '0.4rem 0', borderBottom: '1px solid #eee' }}>
@@ -87,7 +87,8 @@ export default function App() {
   Object.entries(files).forEach(([k, v]) => { if (v.mandatory && !v.files.length) missing.push(v.label); });
   if (config.output_mode === 'template' && !files.template.files.length) missing.push('output template');
 
-  const mandatory = ['workshop', 'kdd', 'gap', 'l4', 'bpd', 'backlog'];
+  const slotKeys = Object.keys(files).filter((k) => k !== 'template');
+  const mandatory = slotKeys.filter((k) => files[k].mandatory), optional = slotKeys.filter((k) => !files[k].mandatory);
   return (
     <Page header={<Bar startContent={<Title level="H3">SAP S/4HANA Public Cloud – User Story Agent</Title>} endContent={<Button icon="hint" design="Transparent" onClick={() => setHelp(true)}>How it works</Button>} />} style={{ height: '100vh' }} backgroundDesign="Solid">
       <Dialog open={help} onClose={() => setHelp(false)} headerText="How it works and how to get the best result"
@@ -99,7 +100,7 @@ export default function App() {
           <ol style={{ margin: '4px 0', paddingLeft: '1.2rem' }}>
             <li>Sign in to Claude (top section). Pick a model – the strongest is selected by default.</li>
             <li>Optional: press <b>Refresh</b> to update the stored SAP Process Navigator data (needs your SAP sign-in in Edge). Generation itself never contacts SAP.</li>
-            <li>Upload your files. The <b>KDD register</b> and the <b>L4 plan</b> are required; everything else is optional but improves the result.</li>
+            <li>Upload your files. The <b>KDD register</b>, <b>L4 plan</b>, <b>BPD</b> and <b>product backlog</b> are required; the workshop notes, Gap / WRICEF list, traceability matrix and any other files are optional but improve the result.</li>
             <li>Check the detected <b>scope items</b> and <b>countries</b>. Remove the ones you don't want and add any that are missing.</li>
             <li>Choose the output (sample format or your own template) and press <b>Generate</b>. Then download the Excel file.</li>
           </ol>
@@ -175,8 +176,6 @@ export default function App() {
         <Section title="Inputs" subtitle="Files stay on this computer. * = mandatory">
           {mandatory.map((k) => <Slot key={k} slot={k} info={files[k]} onChange={load} setError={setError}
             accept={k === 'l4' ? '.xlsx,.xlsm' : undefined} hint={k === 'l4' ? 'Excel (the L4 plan format)' : undefined} />)}
-          <Slot slot="trace" info={files.trace} onChange={load} setError={setError} />
-          <Slot slot="other" info={files.other} onChange={load} setError={setError} />
           <div style={{ height: 14 }} />
           <Label showColon>Scope items</Label>
           <MultiComboBox style={{ width: '100%' }} placeholder={detected.loading ? 'Detecting scope items in your files…' : 'Detected from your files – type an ID or name to add more'}
@@ -197,6 +196,9 @@ export default function App() {
             {countries.map((c) => <MultiComboBoxItem key={c.code} data-code={c.code} text={`${c.code} – ${c.name}`} selected={st.country_ids.includes(c.code)} />)}
           </MultiComboBox>
           <Text style={grey}>{detected.loading ? 'Detecting…' : `${detCodes.length} detected in your files · ${st.country_ids.length} selected`}</Text>
+          <div style={{ height: 16 }} />
+          <Title level="H5">Optional – more material gives a better result</Title>
+          {optional.map((k) => <Slot key={k} slot={k} info={files[k]} onChange={load} setError={setError} />)}
           <div style={{ height: 10 }} />
           <Label showColon>Anything else the agent should know</Label>
           <TextArea rows={3} style={{ width: '100%' }} placeholder="Free text – constraints, naming rules, priorities, context…"

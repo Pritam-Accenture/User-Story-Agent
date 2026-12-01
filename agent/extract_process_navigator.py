@@ -35,7 +35,16 @@ def status(state, message, done=0, total=0, **extra):
     d = dict(state=state, message=message, done=done, total=total, updated=dt.datetime.now().isoformat(timespec="seconds"), **extra)
     tmp = STATUS.with_suffix(".tmp")
     tmp.write_text(json.dumps(d), encoding="utf-8")
-    tmp.replace(STATUS)
+    for _ in range(20):  # Windows refuses the swap while the app is reading the file - retry briefly
+        try:
+            tmp.replace(STATUS)
+            return
+        except PermissionError:
+            time.sleep(0.15)
+    try:
+        STATUS.write_text(json.dumps(d), encoding="utf-8")
+    except OSError:
+        pass  # a missed progress update must never stop the extract
 
 
 def txt(h):
